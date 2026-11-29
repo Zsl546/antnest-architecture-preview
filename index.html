@@ -1,0 +1,575 @@
+<!doctype html>
+<!--
+  注释版本：2026-11-29-v2
+  语言与运行环境：HTML5 + CSS3，浏览器直接渲染，不依赖 JavaScript。
+  命名格式：HTML 语义标签表达层级；CSS 类与自定义属性使用 lower-kebab-case。
+  文件目的：把蚁巢六层结构与当前运行快照排版成可离线导出 PNG 的架构图。
+  主要实现逻辑：先定义设计变量和字体层级，再按 L0-L5 分层组织卡片、状态指标和页脚读图口径。
+  方案优势：用静态 HTML/CSS 保持内容可检索、可版本管理，并能由无头浏览器稳定截图；相比直接维护位图，文字和结构修改成本更低。
+  副作用：文件本身只读；外部截图工具读取后可生成图片，不访问业务数据。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1696,initial-scale=1">
+<title>蚁巢：当前六层结构</title>
+<style>
+  :root {
+    --ink: #252720;
+    --muted: #70736b;
+    --line: #dedfd8;
+    --paper: #faf9f6;
+    --green: #169b72;
+    --green-2: #49b896;
+    --green-bg: #edf8f3;
+    --green-line: #7fc9ac;
+    --green-dark: #346e5c;
+    --orange: #b8782e;
+    --orange-bg: #fff7eb;
+    --orange-line: #e6b87d;
+    --blue-bg: #f2f6f8;
+    --blue-line: #b9cbd3;
+    --shadow: 0 10px 26px rgba(54, 58, 50, .06);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #e9e8e3; }
+  body {
+    width: 1696px;
+    min-height: 2562px;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .canvas {
+    position: relative;
+    width: 1696px;
+    height: 2562px;
+    padding: 32px 42px;
+    background:
+      radial-gradient(circle at 20% 0%, rgba(182, 222, 205, .20), transparent 27%),
+      linear-gradient(180deg, #f5f3ef 0%, #efefea 100%);
+    overflow: hidden;
+  }
+
+  .sheet {
+    height: 100%;
+    padding: 26px 28px 22px;
+    border: 1.5px solid #deded8;
+    border-radius: 24px;
+    background: rgba(255,255,255,.58);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    gap: 30px;
+    padding: 0 8px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    font-size: 32px;
+    line-height: 1.2;
+    letter-spacing: -.7px;
+    font-weight: 700;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .header-status {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: 525px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid var(--line);
+    color: #4f534c;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 4px rgba(22,155,114,.09);
+  }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .legend-item { display:flex; align-items:center; gap:8px; }
+  .swatch {
+    width: 15px;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--green-bg);
+    border: 1.2px solid var(--green-line);
+  }
+  .swatch.orange { background: var(--orange-bg); border-color: var(--orange-line); }
+  .swatch.readonly { background:#fff; border: 1.2px dashed #9fa29a; }
+
+  .layers {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding-top: 13px;
+    gap: 12px;
+  }
+
+  .layer {
+    position: relative;
+    border-radius: 16px;
+    border: 1.4px solid var(--green-line);
+    background: var(--green-bg);
+    padding: 17px 20px;
+  }
+
+  .layer.plain { background: #fff; }
+  .layer.orange { border-color: var(--orange-line); background: var(--orange-bg); }
+
+  .layer-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 12px;
+  }
+
+  .layer-title h2 {
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.25;
+    font-weight: 700;
+    color: var(--green);
+  }
+
+  .layer.orange .layer-title h2 { color: var(--orange); }
+
+  .layer-title .meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--green-dark);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(105,153,133,.24);
+    background: rgba(255,255,255,.62);
+    color: var(--green-dark);
+    white-space: nowrap;
+  }
+
+  .chip.solid { background: #fff; }
+  .chip.warn { color: #8a6030; border-color: rgba(185,121,46,.22); background: rgba(255,255,255,.65); }
+
+  .l0 {
+    width: 930px;
+    min-height: 142px;
+    margin: 0 auto;
+    padding-top: 15px;
+    text-align: center;
+  }
+
+  .l0 h2 { justify-content: center; display:block; margin-bottom: 8px; }
+  .l0-copy {
+    max-width: 830px;
+    margin: 0 auto;
+    color: var(--green-dark);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .l0-badges { display:flex; justify-content:center; gap:10px; margin-top:10px; }
+  .l0-badges .chip { padding:5px 10px; font-size:12px; }
+
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .grid-4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+
+  .box {
+    border: 1px solid rgba(107, 161, 138, .25);
+    background: rgba(255,255,255,.78);
+    border-radius: 10px;
+    padding: 13px 15px;
+    min-height: 92px;
+  }
+
+  .box h3 {
+    margin: 0 0 7px;
+    color: var(--green);
+    font-size: 15px;
+    line-height: 1.35;
+    font-weight: 700;
+  }
+
+  .box p {
+    margin: 3px 0;
+    color: var(--green-dark);
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .l1 { min-height: 292px; }
+  .l1 .box { min-height: 101px; }
+  .l1-grid { display:grid; grid-template-columns:1.10fr .90fr; gap:12px; }
+
+  .l2 { min-height: 422px; }
+  .l2-grid { display:grid; grid-template-columns:1.58fr 1fr; gap:16px; }
+  .l2-env {
+    border:1px solid rgba(107,161,138,.28);
+    background:rgba(255,255,255,.6);
+    border-radius:12px;
+    padding:13px;
+  }
+  .brain-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:9px; }
+  .brain {
+    border:1px solid rgba(107,161,138,.25);
+    background:#fff;
+    border-radius:8px;
+    padding:9px 11px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    min-height:38px;
+  }
+  .brain b { color:var(--green); font-size:13.5px; }
+  .brain span { color:var(--green-dark); font-size:11.5px; text-align:right; }
+  .brain.offline { border-style:dashed; border-color:var(--orange-line); background:#fffaf1; }
+  .brain.offline b { color:var(--orange); }
+
+  .l2-projects {
+    border:1px solid var(--orange-line);
+    background:rgba(255,255,255,.72);
+    border-radius:12px;
+    padding:14px;
+  }
+  .l2-projects h3 { margin:0 0 10px; color:var(--orange); font-size:16px; }
+  .project-list { display:grid; gap:7px; }
+  .project {
+    border:1px solid var(--orange-line);
+    background:#fff;
+    border-radius:7px;
+    padding:8px 10px;
+    font-size:12px;
+    color:#75532d;
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .project b { color:var(--orange); }
+  .project-note {
+    margin-top:10px;
+    padding-top:9px;
+    border-top:1px dashed var(--orange-line);
+    color:#7b684e;
+    font-size:11.5px;
+    line-height:1.6;
+  }
+
+  .metric-row {
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:10px;
+    margin-top:12px;
+  }
+  .metric {
+    border-radius:9px;
+    border:1px solid rgba(107,161,138,.24);
+    background:rgba(255,255,255,.68);
+    padding:10px 12px;
+  }
+  .metric strong { display:block; color:var(--ink); font-size:18px; }
+  .metric span { color:var(--green-dark); font-size:11.5px; line-height:1.5; }
+
+  .l3 { min-height: 214px; }
+  .l3-grid { display:grid; grid-template-columns:1.25fr .75fr; gap:14px; }
+  .l3-list { color:var(--green-dark); font-size:13px; line-height:1.8; }
+  .guard {
+    border:1px solid rgba(107,161,138,.25);
+    border-radius:10px;
+    background:rgba(255,255,255,.74);
+    padding:13px 15px;
+  }
+  .guard .big { color:var(--green); font-size:22px; font-weight:700; margin-bottom:6px; }
+  .guard p { margin:4px 0; color:var(--green-dark); font-size:12px; }
+
+  .l4 { min-height: 250px; }
+  .engines { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; margin-top:12px; }
+  .engine {
+    border:1px solid rgba(107,161,138,.28);
+    background:#fff;
+    border-radius:9px;
+    min-height:92px;
+    padding:12px 8px;
+    text-align:center;
+  }
+  .engine b { display:block; color:var(--green); font-size:14px; margin-bottom:5px; }
+  .engine span { display:block; color:var(--green-dark); font-size:11.5px; margin-top:4px; }
+  .engine code { font-size:12px; color:#355f50; background:#edf4ef; padding:2px 6px; border-radius:5px; }
+  .l4-note { margin-top:10px; color:var(--green-dark); font-size:11.5px; line-height:1.6; }
+
+  .l5 { min-height: 442px; }
+  .storage-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-top:12px; }
+  .storage {
+    border:1px solid rgba(107,161,138,.28);
+    background:#fff;
+    border-radius:9px;
+    padding:12px 13px;
+    min-height:104px;
+  }
+  .storage h3 { margin:0 0 6px; color:var(--green); font-size:14.5px; }
+  .storage .num { color:var(--ink); font-size:22px; font-weight:700; margin:3px 0 4px; }
+  .storage p { margin:2px 0; color:var(--green-dark); font-size:11.5px; line-height:1.55; }
+  .l5-foot {
+    margin-top:12px;
+    padding-top:10px;
+    border-top:1px solid rgba(107,161,138,.22);
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px 20px;
+    color:var(--muted);
+    font-size:11.5px;
+    line-height:1.65;
+  }
+
+  .footer {
+    display:flex;
+    justify-content:space-between;
+    gap:24px;
+    padding:12px 8px 0;
+    border-top:1px solid var(--line);
+    color:#74776f;
+    font-size:11.5px;
+    line-height:1.55;
+  }
+  .footer b { color:#42463e; }
+  .footer .right { text-align:right; }
+</style>
+</head>
+<body>
+<main class="canvas">
+  <section class="sheet">
+    <header class="header">
+      <div>
+        <h1>蚁巢：全量落地结构分层图</h1>
+        <div class="subtitle">依据当前源码与本机实测 · 2026-11-26 22:53 · 六层已通电 · MCP 11 工具 · 守护健康</div>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch"></i>已落盘 · 在线运行</span>
+          <span class="legend-item"><i class="swatch orange"></i>项目脑 / 离线旁路</span>
+          <span class="legend-item"><i class="swatch readonly"></i>只读投影</span>
+        </div>
+      </div>
+      <div class="header-status">
+        <span class="pill"><i class="dot"></i>degraded = false</span>
+        <span class="pill"><i class="dot"></i>guard = ok</span>
+        <span class="pill">主库 227 条</span>
+        <span class="pill">5 个服务端口可达</span>
+      </div>
+    </header>
+
+    <div class="layers">
+      <section class="layer l0">
+        <div class="layer-title"><h2>L0 接入层 · Codex（本地编码助手）</h2></div>
+        <div class="l0-copy">
+          MCP（模型上下文协议）11 工具 = 基础 7 + 守护 4 · AGENTS.md（智能体指令）执行“先查后答”<br>
+          codex_bridge.py（协议启动器）：自检端口 → 唤醒看门狗 → 进程内启动记忆中枢
+        </div>
+        <div class="l0-badges">
+          <span class="chip solid">本地 SQLite 权威存储</span>
+          <span class="chip solid">Codex 模型推理独立于记忆存储</span>
+          <span class="chip solid">统一 MCP 入口</span>
+        </div>
+      </section>
+
+      <section class="layer l1">
+        <div class="layer-title">
+          <h2>L1 服务与编排层 · 常驻服务 + 总大脑 Cortex</h2>
+          <div class="meta"><span class="chip solid">计划任务：Running</span><span class="chip solid">5 分钟巡检</span></div>
+        </div>
+        <div class="l1-grid">
+          <div class="box">
+            <h3>watchdog.ps1 · 看门狗与自愈</h3>
+            <p>单实例锁 · 登录触发 + 周期补触发 · 异常服务自动拉起</p>
+            <p>端口缺失时写 check.now，触发即时巡检</p>
+          </div>
+          <div class="box">
+            <h3>Cortex · 总大脑双循环</h3>
+            <p>循环 A：广播 → 呈递 → 验签 → RRF 倒数排名融合</p>
+            <p>循环 B：判定 → 人工审核 → COMMIT 提交落库</p>
+          </div>
+          <div class="box">
+            <h3>hub_runtime.py · 召回主链路</h3>
+            <p>merge_cortex 只注入独占内容 · rerank_at_exit 接反馈重排</p>
+            <p>召回结果再经 token 预算裁剪，最多返回 12 条</p>
+          </div>
+          <div class="box">
+            <h3>output_bridge.py · 回写链路</h3>
+            <p>project_cortex.py 注入项目上下文，任务结束三向同步</p>
+            <p>高风险、低置信或冲突内容升级 NEED_HUMAN</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="layer l2">
+        <div class="layer-title">
+          <h2>L2 环境脑层 · 8 个在线环境脑 + 1 个离线巩固库</h2>
+          <div class="meta"><span class="chip solid">9 个环境类数据库</span><span class="chip solid">每库 11 表</span><span class="chip warn">1 个只做离线维护</span></div>
+        </div>
+        <div class="l2-grid">
+          <div class="l2-env">
+            <div class="brain-grid">
+              <div class="brain"><b>chat</b><span>聊天脑 · 偏好 / 反馈</span></div>
+              <div class="brain"><b>decision</b><span>决策脑 · 决策 / 实体</span></div>
+              <div class="brain"><b>exec</b><span>执行脑 · 技能 / 事实</span></div>
+              <div class="brain"><b>collect</b><span>收集脑 · 参考 / 时间</span></div>
+              <div class="brain"><b>global</b><span>全局脑 · 只读广播源</span></div>
+              <div class="brain"><b>working</b><span>工作脑 · 任务锚点</span></div>
+              <div class="brain"><b>affect</b><span>情绪脑 · 显著性信号</span></div>
+              <div class="brain"><b>metacog</b><span>元认知脑 · 审计统计</span></div>
+              <div class="brain offline"><b>consolidate</b><span>离线巩固 · 不进 fan-out</span></div>
+              <div class="brain"><b>source of truth</b><span>主库为唯一权威源</span></div>
+            </div>
+          </div>
+          <aside class="l2-projects">
+            <h3>L2 项目脑 · kb:{slug}</h3>
+            <div class="project-list">
+              <div class="project"><b>api-microsaas-chrome</b><span>项目库</span></div>
+              <div class="project"><b>extract-api</b><span>项目库</span></div>
+              <div class="project"><b>neuro-brain</b><span>项目库</span></div>
+              <div class="project"><b>seller-monitor-extension</b><span>项目库</span></div>
+            </div>
+            <div class="project-note">
+              722 个项目节点文件 · 纯 .node.json 存储<br>
+              项目库只做隔离呈递，不复制主库事实
+            </div>
+          </aside>
+        </div>
+        <div class="metric-row">
+          <div class="metric"><strong>5 + 3</strong><span>核心环境脑 + 功能脑</span></div>
+          <div class="metric"><strong>4</strong><span>项目脑 / 专业支撑</span></div>
+          <div class="metric"><strong>9</strong><span>环境类数据库</span></div>
+          <div class="metric"><strong>722</strong><span>项目节点文件</span></div>
+        </div>
+      </section>
+
+      <section class="layer l3">
+        <div class="layer-title">
+          <h2>L3 加固与守护层 · 18 + 6 个源码文件 · 全开 · 保险栓全关</h2>
+          <div class="meta"><span class="chip solid">观察器未降级</span><span class="chip solid">机械规则诊断</span></div>
+        </div>
+        <div class="l3-grid">
+          <div class="l3-list">
+            S1 快照 · S2 存活时间补跑 · S3 指纹预筛 · S5 发件箱守护 · S6 溯源回收（真实写库）<br>
+            A1 反馈 · A2 陈旧扫描 · A3 自适应去重 · A4 出口重排 · A5 人审 · A6 判定审计 · A7 拆条增强<br>
+            守护四工具：状态 / 事件 / 配置 / 受控动作；调用日志、事件去重、动作审计、白名单门控
+          </div>
+          <div class="guard">
+            <div class="big">guard: ok</div>
+            <p>Hindsight / lore / MemOS 探测：HTTP 200</p>
+            <p>打开事件 0 · 发件箱 pending 0 · 心跳正常</p>
+            <p>四功能脑开关均为 true，但巩固脑不进召回扇出</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="layer l4">
+        <div class="layer-title">
+          <h2>L4 引擎层 · 五端口全在线 · degraded = false</h2>
+          <div class="meta"><span class="chip solid">本机回环端口</span><span class="chip solid">事实类链路可用</span></div>
+        </div>
+        <div class="engines">
+          <div class="engine"><b>Hindsight</b><span>后见引擎</span><code>8888</code></div>
+          <div class="engine"><b>lore</b><span>知识图谱引擎</span><code>8765</code></div>
+          <div class="engine"><b>MemOS</b><span>记忆操作系统</span><code>8001</code></div>
+          <div class="engine"><b>lore-kb</b><span>知识库编译层</span><span>项目节点</span></div>
+          <div class="engine"><b>Obsidian</b><span>黑曜石笔记</span><span>单向只读投影</span></div>
+        </div>
+        <div class="l4-note">
+          底座：Neo4j（图数据库）<b>7687</b> · Qdrant（向量数据库）<b>6333</b> · 本地多模态向量模型未装，事实类召回不受影响。
+        </div>
+      </section>
+
+      <section class="layer l5">
+        <div class="layer-title">
+          <h2>L5 存储层 · 主库 + 9 个环境类库 + 项目库 + 投影</h2>
+          <div class="meta"><span class="chip solid">主库结构稳定</span><span class="chip solid">记录总量 227</span></div>
+        </div>
+        <div class="storage-grid">
+          <div class="storage">
+            <h3>memory.db · 主库</h3>
+            <div class="num">227</div>
+            <p>活跃 218 · 压缩 4</p>
+            <p>删除 2 · 已取代 3</p>
+          </div>
+          <div class="storage">
+            <h3>环境类库</h3>
+            <div class="num">9 × 11</div>
+            <p>8 个在线环境脑 + 1 个离线巩固库</p>
+            <p>环境库只存投影 / 独占内容</p>
+          </div>
+          <div class="storage">
+            <h3>发件箱与守护</h3>
+            <div class="num">0</div>
+            <p>outbox pending · open incident</p>
+            <p>三引擎探针均返回 HTTP 200</p>
+          </div>
+          <div class="storage">
+            <h3>项目与投影</h3>
+            <div class="num">722</div>
+            <p>项目节点文件 · 4 个项目脑</p>
+            <p>Obsidian 3 个 Markdown 投影文件</p>
+          </div>
+        </div>
+        <div class="l5-foot">
+          <span><b>记忆类型：</b>事实 211 · 决策 9 · 技能 7</span>
+          <span><b>当前状态：</b>MCP 11 工具 · 5 端口可达 · 守护正常</span>
+          <span><b>调度：</b>维护 → 审核 → 扫描 → 补跑 → 守护 → 回收 → 重放</span>
+          <span><b>边界：</b>不直接改库 · 不直接改 Obsidian · 高风险动作必须人审</span>
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <div><b>读图口径：</b>绿色 = 已落盘且在线；橙色虚线 = 项目脑或离线旁路；灰色虚线 = 只读投影。编号关系体现“接入 → 召回 / 回写 → 调度治理”的职责分工。</div>
+      <div class="right"><b>数据时点：</b>2026-11-26 22:53<br>主库计数来自 `neuro_status`，项目节点来自本机知识库统计</div>
+    </footer>
+  </section>
+</main>
+</body>
+</html>
